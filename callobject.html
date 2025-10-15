@@ -1,0 +1,104 @@
+<html>
+  <head>
+    <title>Daily.co Call Object Demo</title>
+    <script src="https://unpkg.com/@daily-co/daily-js"></script>
+  </head>
+  <body onload="main()">
+    <div id="controls">
+      <button id="join" onclick="joinRoom()">Join Room</button>
+      <button id="leave" onclick="leaveRoom()">Leave Room</button>
+      <button id="screenshare" onclick="startScreenshare()">Screenshare</button>
+    </div>
+    <div id="videos"></div>
+    <div id="audios"></div>
+    <script>
+      async function main() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const domain = urlParams.get("domain") || "chad-hq";
+        const room = urlParams.get("room") || "sfu";
+
+        const ROOM_URL = `https://${domain}.daily.co/${room}`;
+        //const ROOM_URL="https://preview-9024.staging.daily.co/raw-tracks?domain=chad-hq&bypassRegionDetection=true"
+        window.call = DailyIframe.createCallObject({
+          url: ROOM_URL,
+          //startAudioOff: true,
+          //startVideoOff: true,
+          subscribeToTracksAutomatically: true,
+          dailyConfig: {
+            experimentalChromeVideoMuteLightOff: true,
+            v2CamAndMic: true,
+          },
+        });
+
+        [
+          "participant-updated",
+          "participant-left",
+          "error",
+          "camera-error",
+          "started-camera",
+          "active-speaker-change",
+          "recording-started",
+          "recording-stopped",
+          "recording-error",
+          "track-started",
+          "track-stopped",
+          "nonfatal-error",
+        ].forEach((e) => {
+          call.on(e, (ev) => {
+            console.log(`🔥 ${e}:`, ev);
+          });
+        });
+
+        call.on("track-started", startTrack);
+        call.on("track-stopped", stopTrack);
+      }
+
+      function startTrack(evt) {
+        console.log("track started: ", evt);
+        if (evt.track.kind === "audio" && !evt.participant.local) {
+          let audiosDiv = document.getElementById("audios");
+          let audioEl = document.createElement("audio");
+          audiosDiv.appendChild(audioEl);
+          audioEl.style.width = "100%";
+          audioEl.srcObject = new MediaStream([evt.track]);
+          audioEl.play();
+        } else if (evt.track.kind === "video") {
+          let videosDiv = document.getElementById("videos");
+          let videoEl = document.createElement("video");
+          videosDiv.appendChild(videoEl);
+          videoEl.style.width = "100%";
+          videoEl.srcObject = new MediaStream([evt.track]);
+          videoEl.play();
+        }
+      }
+
+      function stopTrack(evt) {
+        let vids = document.getElementsByTagName("video");
+        for (let vid of vids) {
+          if (
+            vid.srcObject &&
+            vid.srcObject.getVideoTracks()[0] === evt.track
+          ) {
+            vid.remove();
+          }
+        }
+      }
+
+      async function joinRoom() {
+        await call.join({});
+      }
+
+      async function startScreenshare() {
+        await call.startScreenShare();
+      }
+
+      async function leaveRoom() {
+        let vids = document.getElementsByTagName("video");
+        for (let vid of vids) {
+          vid.remove();
+        }
+        await call.leave();
+      }
+    </script>
+  </body>
+</html>
